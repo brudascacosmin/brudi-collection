@@ -1,0 +1,39 @@
+name: PHP checks
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  php-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2, phpstan:2.2.13
+
+      - name: Install Composer dependencies
+        id: composer-install
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Check Laravel Pint formatting
+        run: vendor/bin/pint --test
+
+      - name: Run PHPStan
+        if: ${{ !cancelled() && steps.composer-install.outcome == 'success' }}
+        # Laravel binds Artisan command closures at runtime.
+        run: phpstan analyse --level=0 --memory-limit=512M --no-progress app bootstrap config database routes/web.php tests
